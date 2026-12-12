@@ -6,7 +6,7 @@
  * nsfw: false
  */
 
-const MODULE_VERSION = '0.3.1';
+const MODULE_VERSION = '0.4.0';
 const YTM_BASE = 'https://music.youtube.com';
 const YTM_API_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
 const API_TIMEOUT_MS = 10000;
@@ -374,17 +374,54 @@ function hlsCandidate(source, url, payload) {
   };
 }
 
-function bestAudioFormat(payload, quality) {
+function formatCodec(format) {
+  const mime = String(format && format.mimeType || '').toLowerCase();
+  if (mime.indexOf('opus') !== -1 || mime.indexOf('webm') !== -1) return 'OPUS';
+  if (mime.indexOf('mp4a') !== -1 || mime.indexOf('audio/mp4') === 0) return 'AAC';
+  return 'OTHER';
+}
+
+function getFormatPreference(context) {
+  const raw = settingValue(context, 'audioFormat') || 'BEST';
+  const value = String(raw).toUpperCase();
+  return value === 'AAC' || value === 'OPUS' ? value : 'BEST';
+}
+
+function getBitratePreference(context) {
+  const raw = settingValue(context, 'audioBitrate');
+  const value = raw && typeof raw === 'object' ? raw.value : raw;
+  const bitrate = Number(value);
+  return isFinite(bitrate) && bitrate > 0 ? bitrate * 1000 : 0;
+}
+
+function bestAudioFormat(payload, quality, context) {
   const streaming = payload && payload.streamingData;
   const rows = streaming && Array.isArray(streaming.adaptiveFormats) ? streaming.adaptiveFormats : [];
-  const formats = rows.filter(function (format) {
-    return format && format.url && String(format.mimeType || '').toLowerCase().indexOf('audio/mp4') === 0;
+  const preference = getFormatPreference(context);
+  const exactBitrate = getBitratePreference(context);
+  let formats = rows.filter(function (format) {
+    if (!format || !format.url) return false;
+    const codec = formatCodec(format);
+    return codec === 'AAC' || codec === 'OPUS';
   });
+  if (preference !== 'BEST') {
+    formats = formats.filter(function (format) { return formatCodec(format) === preference; });
+  }
   if (!formats.length) return null;
-  formats.sort(function (a, b) {
-    return (Number(a.bitrate) || 0) - (Number(b.bitrate) || 0);
-  });
-  return quality === 'LOW' ? formats[0] : formats[formats.length - 1];
+  if (exactBitrate) {
+    formats.sort(function (a, b) {
+      const aDiff = Math.abs((Number(a.bitrate) || 0) - exactBitrate);
+      const bDiff = Math.abs((Number(b.bitrate) || 0) - exactBitrate);
+      return aDiff - bDiff;
+    });
+  } else {
+    formats.sort(function (a, b) {
+      return (Number(a.bitrate) || 0) - (Number(b.bitrate) || 0);
+    });
+  }
+  if (exactBitrate) return formats[0];
+  if (quality === 'LOW') return formats[0];
+  return formats[formats.length - 1];
 }
 
 function progressiveFormat(payload) {
@@ -398,14 +435,14 @@ function progressiveFormat(payload) {
   return null;
 }
 
-function buildCandidates(payloads, quality) {
+function buildCandidates(payloads, quality, context) {
   const ios = payloads[0];
   const android = payloads[1];
   const iosStreaming = ios && ios.streamingData;
   const androidStreaming = android && android.streamingData;
   const candidates = [];
-  const iosAudio = bestAudioFormat(ios, quality);
-  const androidAudio = bestAudioFormat(android, quality);
+  const iosAudio = bestAudioFormat(ios, quality, context);
+  const androidAudio = bestAudioFormat(android, quality, context);
   const androidProgressive = progressiveFormat(android);
 
   if (iosStreaming && iosStreaming.hlsManifestUrl) candidates.push(hlsCandidate('ios-hls', iosStreaming.hlsManifestUrl, ios));
@@ -460,18 +497,31 @@ function probeFile(media, signal) {
     method: 'GET',
     headers: { Range: 'bytes=' + offset + '-' + (offset + 1) }
   }, PROBE_TIMEOUT_MS, signal).then(function (response) {
-    if (response.status === 416) {
-      const range = response.headers && response.headers.get('content-range') || '';
-      const total = Number((range.match(/\/(\d+)$/) || [])[1]) || 0;
-      if (total && total !== media.size) {
-        const retryOffset = probeOffset(total);
-        return timedFetch(media.url, {
-          method: 'GET',
-          headers: { Range: 'bytes=' + retryOffset + '-' + (retryOffset + 1) }
-        }, PROBE_TIMEOUT_MS, signal).then(probeHttpResponse);
+    const rangeProbe = probeHttpResponse(response);
+    if (rangeProbe.verdict === 'ok') return rangeProbe;
+    if (response.status !== 403 && response.status !== 404 && response.status !== 410) {
+      if (response.status === 416) {
+        const range = response.headers && response.headers.get('content-range') || '';
+        const total = Number((range.match(/\/(\d+)$/) || [])[1]) || 0;
+        if (total && total !== media.size) {
+          const retryOffset = probeOffset(total);
+          return timedFetch(media.url, {
+            method: 'GET',
+            headers: { Range: 'bytes=' + retryOffset + '-' + (retryOffset + 1) }
+          }, PROBE_TIMEOUT_MS, signal).then(probeHttpResponse);
+        }
       }
+      return rangeProbe;
     }
-    return probeHttpResponse(response);
+    return timedFetch(media.url, { method: 'GET' }, PROBE_TIMEOUT_MS, signal).then(function (plainResponse) {
+      const plainProbe = probeHttpResponse(plainResponse);
+      if (plainProbe.verdict === 'ok') {
+        return { verdict: 'ok', detail: 'HTTP ' + plainResponse.status + ' without Range (Range probe: ' + rangeProbe.detail + ')' };
+      }
+      return plainProbe.detail === rangeProbe.detail
+        ? rangeProbe
+        : { verdict: plainProbe.verdict, detail: plainProbe.detail + '; Range: ' + rangeProbe.detail };
+    });
   });
 }
 
@@ -566,7 +616,7 @@ function getTrackStreamUrl(trackId, quality, context) {
     })).then(function (payloads) {
       if (signal && signal.aborted) throw new Error('Playback request was cancelled');
       report.stage = 'candidate discovery';
-      const candidates = buildCandidates(payloads, effectiveQuality);
+      const candidates = buildCandidates(payloads, effectiveQuality, context);
       addDiagnosticEvent(report, 'Found ' + candidates.length + ' direct candidate(s)');
       if (avoidSource && candidates.length > 1) {
         candidates.sort(function (a, b) {
@@ -757,12 +807,39 @@ return {
     quality: {
       type: 'selector',
       label: 'Audio Quality',
-      description: 'Choose a lower or higher available stream bitrate.',
+      description: 'Backward-compatible low/high preference. Exact format and bitrate settings below take precedence.',
       options: [
         { label: 'Low', value: 'LOW' },
         { label: 'High', value: 'HIGH' }
       ],
       defaultValue: 'HIGH'
+    },
+    audioFormat: {
+      type: 'selector',
+      label: 'Audio Format',
+      description: 'Choose AAC, Opus, or the best available codec.',
+      options: [
+        { label: 'Best Available', value: 'BEST' },
+        { label: 'AAC (MP4)', value: 'AAC' },
+        { label: 'Opus (WebM)', value: 'OPUS' }
+      ],
+      defaultValue: 'BEST'
+    },
+    audioBitrate: {
+      type: 'selector',
+      label: 'Exact Audio Bitrate',
+      description: 'Chooses the closest available bitrate; 0 is disabled and uses the quality preference.',
+      options: [
+        { label: 'Automatic', value: 0 },
+        { label: '48 kbps', value: 48 },
+        { label: '64 kbps', value: 64 },
+        { label: '96 kbps', value: 96 },
+        { label: '128 kbps', value: 128 },
+        { label: '160 kbps', value: 160 },
+        { label: '192 kbps', value: 192 },
+        { label: '256 kbps', value: 256 }
+      ],
+      defaultValue: 0
     },
     diagnosticMode: {
       type: 'toggle',
