@@ -18,24 +18,6 @@
       "trusted": true
     },
     {
-      "id": "ytm-module",
-      "name": "YTM Module",
-      "download": "ytm-module.8spine",
-      "version": "v0.4.6",
-      "type": "MODULE",
-      "author": "alx12",
-      "description": "YouTube Music search and playback with AAC/Opus format and exact bitrate settings.",
-      "tags": [
-        "YOUTUBE MUSIC",
-        "AUDIO",
-        "AAC",
-        "OPUS"
-      ],
-      "featured": false,
-      "trusted": false,
-      "code": 406
-    },
-    {
       "id": "lumen-BE",
       "name": "lumen-BE",
       "download": "lumen-BE.8spine",
@@ -83,37 +65,6 @@
           "name": "fluid",
           "lang": "all",
           "id": "fluid",
-          "baseUrl": "."
-        }
-      ]
-    },
-    {
-      "id": "ytm-animated",
-      "name": "YTM Animated",
-      "pkg": "com.8spine.module.ytm-animated",
-      "file": "ytm-animated.8spine",
-      "download": "ytm-animated.8spine",
-      "version": "v0.1.0",
-      "code": 100,
-      "type": "ARTWORK",
-      "author": "alx12",
-      "description": "Apple Music album artwork resolved to direct YouTube MP4 video.",
-      "tags": [
-        "APPLE MUSIC",
-        "YOUTUBE MUSIC",
-        "ANIMATED ARTWORK"
-      ],
-      "featured": false,
-      "trusted": false,
-      "nsfw": false,
-      "size": 8809,
-      "lang": "all",
-      "folder": ".",
-      "sources": [
-        {
-          "name": "ytm-animated",
-          "lang": "all",
-          "id": "ytm-animated",
           "baseUrl": "."
         }
       ]
