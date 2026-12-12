@@ -34,6 +34,25 @@
       "featured": false,
       "trusted": false,
       "code": 406
+    },
+    {
+      "id": "lumen-BE",
+      "name": "lumen-BE",
+      "download": "lumen-BE.8spine",
+      "version": "v1.3.0-BE",
+      "code": 130,
+      "type": "MODULE",
+      "author": "alx12",
+      "description": "Bleeding-edge Lumen with parallel ISRC/title resolution, duplicate coalescing and bounded retries.",
+      "tags": [
+        "HI-RES",
+        "DOLBY ATMOS",
+        "TIDAL",
+        "ISRC-RESOLUTION",
+        "BLEEDING EDGE"
+      ],
+      "featured": false,
+      "trusted": false
     }
   ],
   "category:artworks": [
