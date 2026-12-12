@@ -6,7 +6,7 @@
  * nsfw: false
  */
 
-const MODULE_VERSION = '0.4.4';
+const MODULE_VERSION = '0.4.5';
 const YTM_BASE = 'https://music.youtube.com';
 const YTM_API_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
 const API_TIMEOUT_MS = 10000;
@@ -376,8 +376,10 @@ function hlsCandidate(source, url, payload) {
 
 function formatCodec(format) {
   const mime = String(format && format.mimeType || '').toLowerCase();
-  if (mime.indexOf('opus') !== -1 || mime.indexOf('webm') !== -1) return 'OPUS';
-  if (mime.indexOf('mp4a') !== -1 || mime.indexOf('audio/mp4') === 0) return 'AAC';
+  if (mime.indexOf('video/') === 0) return 'OTHER';
+  if (mime.indexOf('vp9') !== -1 || mime.indexOf('av01') !== -1 || mime.indexOf('av1') !== -1) return 'OTHER';
+  if (mime.indexOf('opus') !== -1 && mime.indexOf('audio/') === 0) return 'OPUS';
+  if ((mime.indexOf('mp4a') !== -1 || mime.indexOf('audio/mp4') === 0) && mime.indexOf('video/') !== 0) return 'AAC';
   return 'OTHER';
 }
 
@@ -404,7 +406,9 @@ function bestAudioFormat(payload, quality, context) {
     const codec = formatCodec(format);
     return codec === 'AAC' || codec === 'OPUS';
   });
-  if (preference !== 'BEST') {
+  if (preference === 'BEST') {
+    formats = formats.filter(function (format) { return formatCodec(format) === 'AAC'; });
+  } else {
     formats = formats.filter(function (format) { return formatCodec(format) === preference; });
   }
   if (!formats.length) return null;
@@ -424,17 +428,6 @@ function bestAudioFormat(payload, quality, context) {
   return formats[formats.length - 1];
 }
 
-function progressiveFormat(payload) {
-  const streaming = payload && payload.streamingData;
-  const rows = streaming && Array.isArray(streaming.formats) ? streaming.formats : [];
-  for (let i = 0; i < rows.length; i += 1) {
-    const format = rows[i];
-    const mime = String(format && format.mimeType || '').toLowerCase();
-    if (format && format.url && mime.indexOf('video/mp4') === 0 && mime.indexOf('mp4a') !== -1) return format;
-  }
-  return null;
-}
-
 function buildCandidates(payloads, quality, context) {
   const ios = payloads[0];
   const android = payloads[1];
@@ -443,10 +436,9 @@ function buildCandidates(payloads, quality, context) {
   const candidates = [];
   const iosAudio = bestAudioFormat(ios, quality, context);
   const androidAudio = bestAudioFormat(android, quality, context);
-  const androidProgressive = progressiveFormat(android);
 
   if (iosStreaming && iosStreaming.hlsManifestUrl) candidates.push(hlsCandidate('ios-hls', iosStreaming.hlsManifestUrl, ios));
-  if (androidProgressive) candidates.push(fileCandidate('android-progressive', androidProgressive, android));
+
   if (androidAudio) candidates.push(fileCandidate('android-audio', androidAudio, android));
   if (iosAudio) candidates.push(fileCandidate('ios-audio', iosAudio, ios));
   if (androidStreaming && androidStreaming.hlsManifestUrl) candidates.push(hlsCandidate('android-hls', androidStreaming.hlsManifestUrl, android));
