@@ -6,12 +6,12 @@
  * nsfw: false
  */
 
-const MODULE_VERSION = '0.4.5';
+const MODULE_VERSION = '0.4.6';
 const YTM_BASE = 'https://music.youtube.com';
 const YTM_API_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
 const API_TIMEOUT_MS = 10000;
 const PLAYER_TIMEOUT_MS = 6000;
-const PROBE_TIMEOUT_MS = 5000;
+const PROBE_TIMEOUT_MS = 2500;
 const VISITOR_TTL_MS = 20 * 60 * 1000;
 const PREVIEW_GATE_BYTES = 1024 * 1024;
 const PLAYER_HOSTS = [YTM_BASE, 'https://www.youtube.com'];
@@ -640,28 +640,13 @@ function getTrackStreamUrl(trackId, quality, context) {
         if (attempt === 0) return resolveAttempt(1);
         throw new Error('YouTube returned no HLS, progressive MP4, or direct MP4 audio candidates. ' + failures.join('; '));
       }
-      report.stage = 'media URL probe';
-      return Promise.all(candidates.map(function (candidate) {
-        return checkCandidate(candidate, signal).then(function (probe) {
-          report.candidates.push({ source: candidate.source, mimeType: candidate.mimeType, status: probe.verdict, detail: probe.detail });
-          addDiagnosticEvent(report, candidate.source + ' probe: ' + probe.verdict + ' (' + probe.detail + ')');
-          return { media: candidate, probe: probe };
-        });
-      })).then(function (results) {
-        if (signal && signal.aborted) throw new Error('Playback request was cancelled');
-        for (let i = 0; i < results.length; i += 1) {
-          const probe = results[i].probe;
-          failures.push(results[i].media.source + ': probe=' + probe.verdict + ' (' + probe.detail + ')');
-          if (probe.verdict === 'unknown' && !unverified) unverified = results[i].media;
-        }
-        report.stage = 'resolved without probe gate';
-        report.outcome = 'ready';
-        for (let i = 0; i < results.length; i += 1) {
-          if (results[i].media && results[i].media.url) return results[i].media;
-        }
-        if (attempt === 0) return resolveAttempt(1);
-        throw new Error('YouTube returned no usable media URL. ' + failures.join('; '));
-      });
+      report.stage = 'resolved without probe gate';
+      report.outcome = 'ready';
+      for (let i = 0; i < candidates.length; i += 1) {
+        report.candidates.push({ source: candidates[i].source, mimeType: candidates[i].mimeType, status: 'not probed', detail: 'Probe disabled for native playback' });
+        addDiagnosticEvent(report, candidates[i].source + ' candidate ready; probe bypassed');
+      }
+      return candidates[0];
     });
   }
 
