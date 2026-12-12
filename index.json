@@ -32,7 +32,8 @@
         "OPUS"
       ],
       "featured": false,
-      "trusted": false
+      "trusted": false,
+      "code": 401
     }
   ],
   "category:artworks": [
