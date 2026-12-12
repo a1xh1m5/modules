@@ -1,102 +1,102 @@
 {
-    "category:modules":  [
-                             {
-                                 "id":  "lumen",
-                                 "name":  "lumen",
-                                 "download":  "lumen.8spine",
-                                 "version":  "v1.2.3",
-                                 "type":  "MODULE",
-                                 "author":  "alx12",
-                                 "description":  "Tidal module w/ Dolby Support",
-                                 "tags":  [
-                                              "HI-RES",
-                                              "DOBLY ATMOS",
-                                              "TIDAL",
-                                              "ISRC-RESOLUTION"
-                                          ],
-                                 "featured":  true,
-                                 "trusted":  true
-                             },
-                             {
-                                 "id":  "ytm-module",
-                                 "name":  "YTM Module",
-                                 "download":  "ytm-module.8spine",
-                                 "version":  "v0.4.0",
-                                 "type":  "MODULE",
-                                 "author":  "alx12",
-                                 "description":  "YouTube Music search and playback with AAC/Opus format and exact bitrate settings.",
-                                 "tags":  [
-                                              "YOUTUBE MUSIC",
-                                              "AUDIO",
-                                              "AAC",
-                                              "OPUS"
-                                          ],
-                                 "featured":  false,
-                                 "trusted":  false
-                             }
-                         ],
-    "category:artworks":  [
-                              {
-                                  "id":  "fluid",
-                                  "name":  "fluid",
-                                  "pkg":  "com.8spine.module.fluid",
-                                  "file":  "fluid.8spine",
-                                  "download":  "fluid.8spine",
-                                  "version":  "v1.0.0",
-                                  "code":  100,
-                                  "type":  "ARTWORK",
-                                  "author":  "alx12",
-                                  "description":  "Animated album artwork: Apple Music editorial video with TIDAL video-cover fallback via ISRC.",
-                                  "tags":  [
-                                               "APPLE MUSIC",
-                                               "TIDAL",
-                                               "ANIMATED ARTWORK"
-                                           ],
-                                  "featured":  false,
-                                  "trusted":  false,
-                                  "nsfw":  false,
-                                  "size":  10058,
-                                  "lang":  "all",
-                                  "folder":  ".",
-                                  "sources":  [
-                                                  {
-                                                      "name":  "fluid",
-                                                      "lang":  "all",
-                                                      "id":  "fluid",
-                                                      "baseUrl":  "."
-                                                  }
-                                              ]
-                              },
-                              {
-                                  "id":  "ytm-animated",
-                                  "name":  "YTM Animated",
-                                  "pkg":  "com.8spine.module.ytm-animated",
-                                  "file":  "ytm-animated.8spine",
-                                  "download":  "ytm-animated.8spine",
-                                  "version":  "v0.1.0",
-                                  "code":  100,
-                                  "type":  "ARTWORK",
-                                  "author":  "alx12",
-                                  "description":  "Apple Music album artwork resolved to direct YouTube MP4 video.",
-                                  "tags":  [
-                                               "APPLE MUSIC",
-                                               "YOUTUBE MUSIC",
-                                               "ANIMATED ARTWORK"
-                                           ],
-                                  "featured":  false,
-                                  "trusted":  false,
-                                  "nsfw":  false,
-                                  "size":  8809,
-                                  "lang":  "all",
-                                  "folder":  ".",
-                                  "sources":  [
-                                                  {
-                                                      "name":  "ytm-animated",
-                                                      "lang":  "all",
-                                                      "id":  "ytm-animated",
-                                                      "baseUrl":  "."
-                                                  }
-                                              ]
-                              }
-                          ]
+  "category:modules": [
+    {
+      "id": "lumen",
+      "name": "lumen",
+      "download": "lumen.8spine",
+      "version": "v1.2.3",
+      "type": "MODULE",
+      "author": "alx12",
+      "description": "Tidal module w/ Dolby Support",
+      "tags": [
+        "HI-RES",
+        "DOBLY ATMOS",
+        "TIDAL",
+        "ISRC-RESOLUTION"
+      ],
+      "featured": true,
+      "trusted": true
+    },
+    {
+      "id": "ytm-module",
+      "name": "YTM Module",
+      "download": "ytm-module.8spine",
+      "version": "v0.4.1",
+      "type": "MODULE",
+      "author": "alx12",
+      "description": "YouTube Music search and playback with AAC/Opus format and exact bitrate settings.",
+      "tags": [
+        "YOUTUBE MUSIC",
+        "AUDIO",
+        "AAC",
+        "OPUS"
+      ],
+      "featured": false,
+      "trusted": false
+    }
+  ],
+  "category:artworks": [
+    {
+      "id": "fluid",
+      "name": "fluid",
+      "pkg": "com.8spine.module.fluid",
+      "file": "fluid.8spine",
+      "download": "fluid.8spine",
+      "version": "v1.0.0",
+      "code": 100,
+      "type": "ARTWORK",
+      "author": "alx12",
+      "description": "Animated album artwork: Apple Music editorial video with TIDAL video-cover fallback via ISRC.",
+      "tags": [
+        "APPLE MUSIC",
+        "TIDAL",
+        "ANIMATED ARTWORK"
+      ],
+      "featured": false,
+      "trusted": false,
+      "nsfw": false,
+      "size": 10058,
+      "lang": "all",
+      "folder": ".",
+      "sources": [
+        {
+          "name": "fluid",
+          "lang": "all",
+          "id": "fluid",
+          "baseUrl": "."
+        }
+      ]
+    },
+    {
+      "id": "ytm-animated",
+      "name": "YTM Animated",
+      "pkg": "com.8spine.module.ytm-animated",
+      "file": "ytm-animated.8spine",
+      "download": "ytm-animated.8spine",
+      "version": "v0.1.0",
+      "code": 100,
+      "type": "ARTWORK",
+      "author": "alx12",
+      "description": "Apple Music album artwork resolved to direct YouTube MP4 video.",
+      "tags": [
+        "APPLE MUSIC",
+        "YOUTUBE MUSIC",
+        "ANIMATED ARTWORK"
+      ],
+      "featured": false,
+      "trusted": false,
+      "nsfw": false,
+      "size": 8809,
+      "lang": "all",
+      "folder": ".",
+      "sources": [
+        {
+          "name": "ytm-animated",
+          "lang": "all",
+          "id": "ytm-animated",
+          "baseUrl": "."
+        }
+      ]
+    }
+  ]
 }

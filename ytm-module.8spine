@@ -6,7 +6,7 @@
  * nsfw: false
  */
 
-const MODULE_VERSION = '0.4.0';
+const MODULE_VERSION = '0.4.1';
 const YTM_BASE = 'https://music.youtube.com';
 const YTM_API_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
 const API_TIMEOUT_MS = 10000;
@@ -567,18 +567,43 @@ function checkCandidate(media, signal) {
   });
 }
 
-function getTrackStreamUrl(trackId, quality, context) {
-  const id = String(trackId || '').trim();
-  if (!id) return Promise.reject(new Error('A YouTube video ID is required'));
-  const effectiveQuality = getQuality(context, quality);
+function resolvePlayableVideoId(trackId, context) {
+  const supplied = String(trackId || '').trim();
+  if (!supplied) return Promise.reject(new Error('A YouTube video ID or ISRC is required'));
+
+  const prefix = supplied.toLowerCase().indexOf('isrc:') === 0;
+  const isrc = prefix ? supplied.slice(5).replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '';
+  if (!prefix || !isrc) return Promise.resolve(supplied);
+
+  const metadata = context && context.track || context && context.metadata || context && context.item || {};
+  const title = readText(metadata.title) || readText(metadata.trackName) || isrc;
+  const artist = readText(metadata.artist) || readText(metadata.artistName) || '';
+  const query = String((artist ? artist + ' ' : '') + title).trim();
   const signal = context && context.signal;
-  const cacheKey = id + ':' + effectiveQuality;
-  const recent = lastServedSources.get(cacheKey);
+
+  return getSearchTracks(query || isrc, 10, signal).then(function (results) {
+    const tracks = results && results.tracks ? results.tracks : [];
+    if (!tracks.length) throw new Error('No YouTube track matched ISRC ' + isrc);
+    return tracks[0].id;
+  });
+}
+
+function getTrackStreamUrl(trackId, quality, context) {
+  const suppliedId = String(trackId || '').trim();
+  if (!suppliedId) return Promise.reject(new Error('A YouTube video ID or ISRC is required'));
+  return resolvePlayableVideoId(suppliedId, context).then(function (resolvedId) {
+    const id = String(resolvedId || suppliedId).trim();
+    if (!id) return Promise.reject(new Error('Could not resolve an ISRC to a YouTube video ID'));
+    const effectiveQuality = getQuality(context, quality);
+    const signal = context && context.signal;
+    const cacheKey = suppliedId + ':' + effectiveQuality;
+    const recent = lastServedSources.get(cacheKey);
   const avoidSource = recent && Date.now() - recent.at < 2 * 60 * 1000 ? recent.source : null;
   const failures = [];
   const report = {
     checkedAt: new Date().toISOString(),
     trackId: id,
+    suppliedTrackId: suppliedId,
     quality: effectiveQuality,
     detailed: diagnosticsEnabled(context),
     stage: 'player lookup',
@@ -692,6 +717,7 @@ function getTrackStreamUrl(trackId, quality, context) {
     lastPlaybackDiagnostic = report;
     throw error;
   });
+  });
 }
 
 function identifyError(payload, context) {
@@ -714,11 +740,14 @@ function formatDiagnosticMessage(report) {
   if (!report) return { message: 'Identify Error\nResult: No diagnostic report was produced.' };
   const lines = [
     'Identify Error',
-    'Track ID: ' + report.trackId,
-    'Quality: ' + report.quality,
-    'Stage: ' + report.stage,
-    'Result: ' + report.outcome
+    'Track ID: ' + report.trackId
   ];
+  if (report.suppliedTrackId && report.suppliedTrackId !== report.trackId) {
+    lines.push('Supplied ID: ' + report.suppliedTrackId);
+  }
+  lines.push('Quality: ' + report.quality);
+  lines.push('Stage: ' + report.stage);
+  lines.push('Result: ' + report.outcome);
   if (report.selectedSource) lines.push('Selected source: ' + report.selectedSource);
   if (report.probeStatus) lines.push('URL probe: ' + report.probeStatus);
   if (report.mimeType) lines.push('Format: ' + report.mimeType);
@@ -799,7 +828,7 @@ return {
   name: 'YTM Module',
   author: 'alx12',
   version: MODULE_VERSION,
-  description: 'YouTube Music search, album metadata, and direct playback resolution.',
+  description: 'YouTube Music search, ISRC fallback, album metadata, AAC/Opus playback, and direct stream resolution.',
   labels: ['YouTube Music', 'Audio'],
   noPrefetch: true,
   noStreamCache: true,
