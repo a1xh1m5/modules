@@ -21,7 +21,7 @@
       "id": "ytm-module",
       "name": "YTM Module",
       "download": "ytm-module.8spine",
-      "version": "v0.4.3",
+      "version": "v0.4.4",
       "type": "MODULE",
       "author": "alx12",
       "description": "YouTube Music search and playback with AAC/Opus format and exact bitrate settings.",
@@ -33,7 +33,7 @@
       ],
       "featured": false,
       "trusted": false,
-      "code": 403
+      "code": 404
     }
   ],
   "category:artworks": [

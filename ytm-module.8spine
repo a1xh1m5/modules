@@ -6,7 +6,7 @@
  * nsfw: false
  */
 
-const MODULE_VERSION = '0.4.3';
+const MODULE_VERSION = '0.4.4';
 const YTM_BASE = 'https://music.youtube.com';
 const YTM_API_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
 const API_TIMEOUT_MS = 10000;
@@ -658,13 +658,17 @@ function getTrackStreamUrl(trackId, quality, context) {
       })).then(function (results) {
         if (signal && signal.aborted) throw new Error('Playback request was cancelled');
         for (let i = 0; i < results.length; i += 1) {
-          if (results[i].probe.verdict === 'ok') return results[i].media;
-          failures.push(results[i].media.source + ': ' + results[i].probe.verdict + ' (' + results[i].probe.detail + ')');
-          if (results[i].probe.verdict === 'unknown' && !unverified) unverified = results[i].media;
+          const probe = results[i].probe;
+          failures.push(results[i].media.source + ': probe=' + probe.verdict + ' (' + probe.detail + ')');
+          if (probe.verdict === 'unknown' && !unverified) unverified = results[i].media;
+        }
+        report.stage = 'resolved without probe gate';
+        report.outcome = 'ready';
+        for (let i = 0; i < results.length; i += 1) {
+          if (results[i].media && results[i].media.url) return results[i].media;
         }
         if (attempt === 0) return resolveAttempt(1);
-        if (unverified) return unverified;
-        throw new Error('YouTube returned media URLs, but every candidate was rejected by the playback probe. ' + failures.join('; '));
+        throw new Error('YouTube returned no usable media URL. ' + failures.join('; '));
       });
     });
   }
