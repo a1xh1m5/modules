@@ -6,7 +6,7 @@
  * nsfw: false
  */
 
-const MODULE_VERSION = '0.4.2';
+const MODULE_VERSION = '0.4.3';
 const YTM_BASE = 'https://music.youtube.com';
 const YTM_API_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
 const API_TIMEOUT_MS = 10000;
@@ -493,35 +493,28 @@ function probeHttpResponse(response) {
 
 function probeFile(media, signal) {
   const offset = probeOffset(media.size);
-  return timedFetch(media.url, {
-    method: 'GET',
-    headers: { Range: 'bytes=' + offset + '-' + (offset + 1) }
-  }, PROBE_TIMEOUT_MS, signal).then(function (response) {
-    const rangeProbe = probeHttpResponse(response);
-    if (rangeProbe.verdict === 'ok') return rangeProbe;
-    if (response.status !== 403 && response.status !== 404 && response.status !== 410) {
-      if (response.status === 416) {
-        const range = response.headers && response.headers.get('content-range') || '';
-        const total = Number((range.match(/\/(\d+)$/) || [])[1]) || 0;
-        if (total && total !== media.size) {
-          const retryOffset = probeOffset(total);
-          return timedFetch(media.url, {
-            method: 'GET',
-            headers: { Range: 'bytes=' + retryOffset + '-' + (retryOffset + 1) }
-          }, PROBE_TIMEOUT_MS, signal).then(probeHttpResponse);
-        }
-      }
-      return rangeProbe;
+  return timedFetch(media.url, { method: 'GET' }, PROBE_TIMEOUT_MS, signal).then(function (plainResponse) {
+    const plainProbe = probeHttpResponse(plainResponse);
+    if (plainProbe.verdict === 'ok') {
+      return timedFetch(media.url, {
+        method: 'GET',
+        headers: { Range: 'bytes=' + offset + '-' + (offset + 1) }
+      }, PROBE_TIMEOUT_MS, signal).then(function (rangeResponse) {
+        const rangeProbe = probeHttpResponse(rangeResponse);
+        if (rangeProbe.verdict === 'ok') return { verdict: 'ok', detail: 'HTTP ' + plainResponse.status + '/' + rangeResponse.status + ' direct and Range verified' };
+        return { verdict: 'ok', detail: 'HTTP ' + plainResponse.status + ' direct verified; Range ' + rangeProbe.detail };
+      }).catch(function () {
+        return { verdict: 'ok', detail: 'HTTP ' + plainResponse.status + ' direct verified; Range probe unavailable' };
+      });
     }
-    return timedFetch(media.url, { method: 'GET' }, PROBE_TIMEOUT_MS, signal).then(function (plainResponse) {
-      const plainProbe = probeHttpResponse(plainResponse);
-      if (plainProbe.verdict === 'ok') {
-        return { verdict: 'ok', detail: 'HTTP ' + plainResponse.status + ' without Range (Range probe: ' + rangeProbe.detail + ')' };
-      }
-      return plainProbe.detail === rangeProbe.detail
-        ? rangeProbe
-        : { verdict: plainProbe.verdict, detail: plainProbe.detail + '; Range: ' + rangeProbe.detail };
+    return timedFetch(media.url, {
+      method: 'GET',
+      headers: { Range: 'bytes=' + offset + '-' + (offset + 1) }
+    }, PROBE_TIMEOUT_MS, signal).then(probeHttpResponse).catch(function (error) {
+      return { verdict: plainProbe.verdict, detail: plainProbe.detail + '; ' + String(error && error.message || error || 'Range probe failed').slice(0, 100) };
     });
+  }).catch(function (error) {
+    return { verdict: 'unknown', detail: String(error && error.message || error || 'Direct probe failed').slice(0, 120) };
   });
 }
 
