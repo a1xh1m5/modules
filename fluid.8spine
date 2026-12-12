@@ -6,9 +6,18 @@
  * nsfw: false
  */
 
-const TIDAL_API_BASE = 'https://tidal.alx12.dpdns.org';
+const TIDAL_V1_BASE = 'https://api.tidal.com/v1';
+const TIDAL_V2_BASE = 'https://openapi.tidal.com/v2';
+const TIDAL_AUTH_URL = 'https://auth.tidal.com/v1/oauth2/token';
+const TIDAL_CLIENT_ID = 'lw3vR6GE1vtNBsjv';
+const TIDAL_CLIENT_SECRET = 'Y8tIpqKJxs9BEIwYr0I9bSbMWDsogXJx9LaN3mCHwD4=';
+const TIDAL_TOKEN_TTL_MS = 60 * 60 * 1000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const TOKEN_TTL_MS = 30 * 60 * 1000;
+
+let tidalAccessTokenValue = null;
+let tidalAccessTokenAt = 0;
+let tidalAccessTokenPromise = null;
 
 let appleWebToken = null;
 let appleTokenFetchedAt = 0;
@@ -284,36 +293,85 @@ function tidalVideoCover(payload) {
   return tidalVideoUrl((root.album && root.album.videoCover) || root.videoCover);
 }
 
-function tidalTrackInfo(trackId) {
-  return fetch(TIDAL_API_BASE + '/info/?id=' + encodeURIComponent(trackId), {
-    headers: { Accept: 'application/json' }
+function getTidalAccessToken(forceRefresh) {
+  const now = Date.now();
+  if (!forceRefresh && tidalAccessTokenValue && now - tidalAccessTokenAt < TIDAL_TOKEN_TTL_MS) {
+    return Promise.resolve(tidalAccessTokenValue);
+  }
+  if (tidalAccessTokenPromise) return tidalAccessTokenPromise;
+
+  const credentials = TIDAL_CLIENT_ID + ':' + TIDAL_CLIENT_SECRET;
+  tidalAccessTokenPromise = fetch(TIDAL_AUTH_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: 'Basic ' + btoa(credentials)
+    },
+    body: 'grant_type=client_credentials'
   }).then(response => {
     if (!response.ok) return null;
     return response.json();
+  }).then(payload => {
+    if (!payload || !payload.access_token) throw new Error('TIDAL authentication failed');
+    tidalAccessTokenValue = payload.access_token;
+    tidalAccessTokenAt = Date.now();
+    return tidalAccessTokenValue;
+  }).then(token => {
+    tidalAccessTokenPromise = null;
+    return token;
+  }, error => {
+    tidalAccessTokenPromise = null;
+    throw error;
   });
+
+  return tidalAccessTokenPromise;
+}
+
+function tidalJson(base, path, forceRefresh) {
+  function send(token) {
+    return fetch(base + '/' + path, {
+      headers: {
+        Authorization: 'Bearer ' + token,
+        Accept: base === TIDAL_V2_BASE ? 'application/vnd.api+json' : 'application/json'
+      }
+    });
+  }
+
+  return getTidalAccessToken(forceRefresh)
+    .then(send)
+    .then(response => {
+      if (response.status === 401) {
+        return getTidalAccessToken(true).then(send);
+      }
+      return response;
+    })
+    .then(response => {
+      if (!response.ok) return null;
+      return response.json();
+    });
+}
+
+function tidalTrackInfo(trackId) {
+  return tidalJson(TIDAL_V1_BASE, 'tracks/' + encodeURIComponent(trackId) + '?countryCode=US');
 }
 
 function tidalTrackIdsForIsrc(isrc) {
-  const resolverUrl = 'https://isrc.xander12.workers.dev/resolve/'
-    + encodeURIComponent(isrc);
-  return fetch(resolverUrl, {
-    headers: { Accept: 'application/json' }
-  }).then(response => {
-    if (!response.ok) return null;
-    return response.json();
-  }).then(resolverPayload => {
-    const tidal = resolverPayload && resolverPayload.tidal;
-    const matches = tidal && Array.isArray(tidal.matches) ? tidal.matches : [];
-    const ids = [];
+  const normalized = String(isrc || '').trim().replace(/[\s-]/g, '').toUpperCase();
+  if (!normalized) return Promise.resolve([]);
 
-    for (let i = 0; i < matches.length && ids.length < 3; i += 1) {
-      const trackId = matches[i] && matches[i].id;
-      if (trackId !== null && trackId !== undefined && ids.indexOf(String(trackId)) === -1) {
-        ids.push(String(trackId));
+  return tidalJson(TIDAL_V2_BASE, 'tracks?countryCode=US&filter[isrc]=' + encodeURIComponent(normalized))
+    .then(payload => {
+      const rows = payload && Array.isArray(payload.data) ? payload.data : [];
+      const ids = [];
+
+      for (let i = 0; i < rows.length && ids.length < 3; i += 1) {
+        const trackId = rows[i] && rows[i].id;
+        if (trackId !== null && trackId !== undefined && ids.indexOf(String(trackId)) === -1) {
+          ids.push(String(trackId));
+        }
       }
-    }
-    return ids;
-  });
+      return ids;
+    });
 }
 
 function tidalArtworkForIsrcs(isrcs) {
@@ -398,7 +456,7 @@ return {
   id: 'fluid',
   name: 'fluid',
   author: 'alx12',
-  version: '1.0.0',
+  version: '1.0.1',
   description: 'Apple Music editorial motion art with TIDAL videoCover fallback matched by ISRC.',
   type: 'ARTWORK',
 
