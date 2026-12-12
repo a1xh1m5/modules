@@ -6,7 +6,7 @@
  * nsfw: false
  */
 
-const MODULE_VERSION = '0.4.1';
+const MODULE_VERSION = '0.4.2';
 const YTM_BASE = 'https://music.youtube.com';
 const YTM_API_KEY = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
 const API_TIMEOUT_MS = 10000;
@@ -667,14 +667,10 @@ function getTrackStreamUrl(trackId, quality, context) {
         for (let i = 0; i < results.length; i += 1) {
           if (results[i].probe.verdict === 'ok') return results[i].media;
           failures.push(results[i].media.source + ': ' + results[i].probe.verdict + ' (' + results[i].probe.detail + ')');
-          if (results[i].probe.verdict !== 'bad' && !unverified) unverified = results[i].media;
+          if (results[i].probe.verdict === 'unknown' && !unverified) unverified = results[i].media;
         }
         if (attempt === 0) return resolveAttempt(1);
         if (unverified) return unverified;
-        if (results.length) {
-          unverified = results[0].media;
-          return unverified;
-        }
         throw new Error('YouTube returned media URLs, but every candidate was rejected by the playback probe. ' + failures.join('; '));
       });
     });
@@ -689,7 +685,7 @@ function getTrackStreamUrl(trackId, quality, context) {
     report.probeStatus = unverified && unverified.source === media.source ? 'unverified' : 'verified';
     report.audioQuality = media.bitrate ? String(Math.round(media.bitrate / 1000)) + ' kbps' : 'Unknown';
     if (!report.candidates.some(function (item) { return item.source === media.source && item.status === 'ok'; })) {
-      report.probeStatus = 'fallback URL: probe rejected';
+      report.probeStatus = 'unverified fallback';
     }
     lastPlaybackDiagnostic = report;
     const payload = media.payload || null;
