@@ -16,25 +16,6 @@
       ],
       "featured": true,
       "trusted": true
-    },
-    {
-      "id": "lumen-BE",
-      "name": "lumen-BE",
-      "download": "lumen-BE.8spine",
-      "version": "v1.3.5-BE",
-      "code": 135,
-      "type": "MODULE",
-      "author": "alx12",
-      "description": "Direct Tidal catalog and ISRC resolution; Hifi is used only for playback manifests.",
-      "tags": [
-        "HI-RES",
-        "DOLBY ATMOS",
-        "TIDAL",
-        "ISRC-RESOLUTION",
-        "BLEEDING EDGE"
-      ],
-      "featured": false,
-      "trusted": false
     }
   ],
   "category:artworks": [
