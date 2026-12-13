@@ -21,16 +21,16 @@
       "id": "prism",
       "name": "prism",
       "download": "prism.8spine",
-      "version": "v1.2.0",
+      "version": "v1.0.0",
       "type": "MODULE",
       "author": "alx12",
       "description": "Deezer catalog via the public API; playback through the decrypting /streamz/ worker proxy. ISRC resolution with title + artist fallback.",
       "tags": [
         "DEEZER",
         "ISRC",
-        "STREAMZ"
+        "PRISM"
       ],
-      "featured": false,
+      "featured": true,
       "trusted": false,
       "nsfw": false,
       "size": 87572
